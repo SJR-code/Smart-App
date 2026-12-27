@@ -3,14 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in | SMART Patient App</title>
+  <meta name="description" content="Secure sign-in to your read-only patient health highlights.">
+  <title>Patient sign in | My Health Highlights</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #183b45;
+      background: #f3f8f6;
+      --ink: #183b45; --muted: #405b60; --teal: #146b68; --blue: #1e6177;
+      --line: #d5e3df; --surface: #fffdf7; --soft-green: #f6ffea; --soft-peach: #fff0df;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-width: 320px; min-height: 100vh; line-height: 1.6; color: var(--ink);
+      background: radial-gradient(ellipse at 8% 0%, rgb(255 224 204 / 48%), transparent 34rem),
+        radial-gradient(ellipse at 100% 18%, rgb(36 189 174 / 10%), transparent 30rem), #f3f8f6;
+    }
+    main { width: min(100% - 2rem, 54rem); min-height: 100vh; margin: 0 auto; padding: 2.25rem 0; display: grid; align-content: center; }
+    .brand { margin: 0 0 .35rem; color: var(--teal); font-size: .82rem; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+    h1 { margin: 0 0 .55rem; font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.2; letter-spacing: -.025em; }
+    .intro { margin: 0; color: var(--muted); font-size: 1.05rem; }
+    .card { margin-top: 1.25rem; padding: clamp(1.1rem, 4vw, 1.6rem); background: var(--surface); border: 1px solid var(--line); border-top: .3rem solid var(--teal); border-radius: 1rem; box-shadow: 0 4px 18px rgb(24 59 69 / 6%); }
+    h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+    .message { margin: 0; color: var(--muted); }
+    .status { margin-top: 1rem; padding: .85rem 1rem; border: 1px solid #b8d2cb; border-radius: .65rem; background: var(--soft-green); }
+    .error { border-color: #a52a2a; background: #fff7f7; color: #761d1d; }
+    .privacy { margin: 1rem 0 0; padding: .85rem 1rem; border-radius: .65rem; background: var(--soft-peach); color: var(--ink); font-size: .92rem; }
+    a { color: #075a55; font-weight: 650; text-underline-offset: .2em; }
+    a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+    @media (max-width: 600px) { main { width: min(100% - 1.25rem, 54rem); padding: 1.25rem 0; } .card { border-radius: .8rem; } }
+    @media (forced-colors: active) { .card, .status, .privacy { border: 1px solid CanvasText; } a:focus-visible { outline: 3px solid Highlight; } }
+  </style>
 </head>
 <body>
   <main>
-    <h1>Starting patient sign-in…</h1>
-    <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
-    <p id="error" role="alert"></p>
+    <header>
+      <p class="brand">Your health, in one place</p>
+      <h1>My Health Highlights</h1>
+      <p class="intro">A clear, patient-friendly view of information in your connected health record.</p>
+    </header>
+    <section class="card" aria-labelledby="signin-heading">
+      <h2 id="signin-heading">Connecting to your patient record</h2>
+      <p class="message">You are being securely redirected to the SMART sandbox to sign in as the patient. After sign-in, you will return to your health highlights.</p>
+      <p id="status" class="status" role="status" aria-live="polite">Starting patient sign-in…</p>
+      <p id="error" class="status error" role="alert" hidden></p>
+      <p class="privacy">This demonstration uses read-only access to a fictional sandbox patient record. It does not change your medical record.</p>
+    </section>
+    <p class="message" style="margin-top:1rem"><a href="./index.html">Return to the health highlights page</a></p>
   </main>
   <script>
     // Patient standalone against the SMART Health IT R4 sandbox.
@@ -25,16 +66,17 @@
       + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
       + "/fhir";
 
-    // Keep the existing SMART authorization redirect and request only the
-    // Patient and Observation data displayed by this read-only patient app.
+    // Keep the existing SMART authorization redirect and read-only scopes.
     FHIR.oauth2.authorize({
       clientId: "my_web_app",
       scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read patient/ServiceRequest.read",
       redirectUri: "index.html",
       iss: sandboxIss
     }).catch(function (error) {
-      document.querySelector("h1").textContent = "Could not start sign-in";
-      document.getElementById("error").textContent = error.message || String(error);
+      document.getElementById("status").hidden = true;
+      var errorMessage = document.getElementById("error");
+      errorMessage.hidden = false;
+      errorMessage.textContent = "We could not start sign-in. " + (error.message || String(error));
     });
   </script>
 </body>
