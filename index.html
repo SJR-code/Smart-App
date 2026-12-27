@@ -78,6 +78,11 @@
     button.secondary { color: #075a55; background: var(--soft-green); }
     button:hover { filter: brightness(.94); }
     .actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.2rem; }
+    .record-tabs { margin-top: 1.25rem; }
+    .tab-list { display: flex; flex-wrap: wrap; gap: .5rem; padding-bottom: .25rem; }
+    .tab-button { color: var(--teal); background: var(--surface); border: 1px solid #9bbdb5; padding: .55rem .85rem; }
+    .tab-button[aria-selected="true"] { color: #fff; background: var(--teal); border-color: var(--teal); }
+    .tab-button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
     .share-note { border-left: .25rem solid var(--blue); padding: .1rem 0 .1rem .85rem; }
     [hidden] { display: none !important; }
     @media (max-width: 640px) {
@@ -154,6 +159,17 @@
       <p class="meta">This summary describes information found in your record. It is not a diagnosis, risk score, or treatment recommendation. Ask your healthcare team to interpret your results.</p>
     </section>
 
+    <nav id="record-tabs" class="record-tabs" aria-label="Detailed health record" hidden>
+      <p class="eyebrow">Explore your record</p>
+      <div class="tab-list" role="tablist" aria-label="Health record sections">
+        <button type="button" class="tab-button" id="tab-labs" role="tab" aria-selected="true" aria-controls="labs-section" data-tab="labs">Lab results</button>
+        <button type="button" class="tab-button" id="tab-conditions" role="tab" aria-selected="false" aria-controls="conditions-section" data-tab="conditions" tabindex="-1">Conditions</button>
+        <button type="button" class="tab-button" id="tab-medications" role="tab" aria-selected="false" aria-controls="medications-section" data-tab="medications" tabindex="-1">Medications</button>
+        <button type="button" class="tab-button" id="tab-allergies" role="tab" aria-selected="false" aria-controls="allergies-section" data-tab="allergies" tabindex="-1">Allergies</button>
+        <button type="button" class="tab-button" id="tab-referrals" role="tab" aria-selected="false" aria-controls="referrals-section" data-tab="referrals" tabindex="-1">Referrals</button>
+      </div>
+    </nav>
+
     <section id="labs-section" class="panel" aria-labelledby="labs-heading" hidden>
       <h2 id="labs-heading">Recent lab results</h2>
       <p class="meta">Clinical record · Most recent result for each test code requested.</p>
@@ -205,6 +221,41 @@
       if (returnedFromAuthorization || params.has("error")) showPageError(error);
     });
 
+    // Switch the detailed record view while keeping the patient identity,
+    // current highlights and health-at-a-glance summary on the main page.
+    function activateRecordTab(tabName) {
+      var names = ["labs", "conditions", "medications", "allergies", "referrals"];
+      names.forEach(function (name) {
+        var button = document.getElementById("tab-" + name);
+        var panel = document.getElementById(name + "-section");
+        var selected = name === tabName;
+        button.setAttribute("aria-selected", selected ? "true" : "false");
+        button.tabIndex = selected ? 0 : -1;
+        panel.hidden = !selected;
+      });
+    }
+
+    // Let patients open a detail section with a click or move between tabs
+    // with the keyboard arrow keys, Home and End.
+    document.querySelectorAll(".tab-button").forEach(function (button) {
+      button.addEventListener("click", function () {
+        activateRecordTab(button.getAttribute("data-tab"));
+      });
+      button.addEventListener("keydown", function (event) {
+        var buttons = Array.prototype.slice.call(document.querySelectorAll(".tab-button"));
+        var index = buttons.indexOf(button);
+        var next = index;
+        if (event.key === "ArrowRight") next = (index + 1) % buttons.length;
+        else if (event.key === "ArrowLeft") next = (index - 1 + buttons.length) % buttons.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = buttons.length - 1;
+        else return;
+        event.preventDefault();
+        buttons[next].focus();
+        activateRecordTab(buttons[next].getAttribute("data-tab"));
+      });
+    });
+
     // Print the current patient-facing view using the browser's print dialog.
     document.getElementById("print-record").addEventListener("click", function () {
       window.print();
@@ -243,6 +294,8 @@
           renderAllergies(results[3]);
           renderReferrals(results[4]);
           renderHealthSummary(results);
+          document.getElementById("record-tabs").hidden = false;
+          activateRecordTab("labs");
         });
       });
     }
