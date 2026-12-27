@@ -369,11 +369,18 @@
       var target = document.getElementById("conditions-list");
       if (result.error) return showSectionMessage(target, result.error);
       if (!result.resources.length) return showSectionMessage(target, "No record found.");
+      // Show each distinct condition once, even if the FHIR server returns
+      // duplicate Condition resources for the same coded diagnosis.
+      var seenConditions = {};
       result.resources.forEach(function (item) {
+        var key = conceptKey(item.code, "condition");
+        if (seenConditions[key]) return;
+        seenConditions[key] = true;
         var status = codingDisplay(item.clinicalStatus) || "Status not recorded";
         var date = item.onsetDateTime || item.recordedDate || "Date not recorded";
         appendRecord(target, conceptDisplay(item.code, "Condition name not recorded"), status, date);
       });
+      document.getElementById("condition-count").textContent = String(Object.keys(seenConditions).length);
     }
 
     // Display active MedicationRequest items and their dosage instructions.
@@ -423,6 +430,17 @@
         appendRecord(target, conceptDisplay(item.code, "Referral type not recorded"), status,
           item.authoredOn || "Referral date not recorded");
       });
+    }
+
+    // Build a stable key from a CodeableConcept so repeated diagnoses
+    // with the same terminology code are displayed only once.
+    function conceptKey(concept, fallback) {
+      var coding = concept && (concept.coding || []).find(function (item) {
+        return item && item.system && item.code;
+      });
+      if (coding) return coding.system + "|" + coding.code;
+      var label = conceptDisplay(concept, fallback);
+      return String(label).trim().toLowerCase();
     }
 
     // Read the human-readable text or first coding display from a CodeableConcept.
