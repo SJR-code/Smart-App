@@ -147,6 +147,13 @@
       <p class="meta">Counts reflect records returned by the connected sandbox, not a clinical assessment.</p>
     </section>
 
+    <section id="health-summary-section" class="panel" aria-labelledby="health-summary-heading" hidden>
+      <h2 id="health-summary-heading">Your health at a glance</h2>
+      <p id="health-summary-intro">A quick snapshot of the latest information in your connected record.</p>
+      <div id="health-summary-content" class="record-list" aria-live="polite"></div>
+      <p class="meta">This summary describes information found in your record. It is not a diagnosis, risk score, or treatment recommendation. Ask your healthcare team to interpret your results.</p>
+    </section>
+
     <section id="labs-section" class="panel" aria-labelledby="labs-heading" hidden>
       <h2 id="labs-heading">Recent lab results</h2>
       <p class="meta">Clinical record · Most recent result for each test code requested.</p>
@@ -235,6 +242,7 @@
           renderMedications(results[2]);
           renderAllergies(results[3]);
           renderReferrals(results[4]);
+          renderHealthSummary(results);
         });
       });
     }
@@ -353,6 +361,48 @@
       }
       document.getElementById("lab-count").textContent = String(found);
       if (!found) showSectionMessage(target, "No record found for the requested lab tests.");
+    }
+
+    // Build a plain-language snapshot from the same Patient, Observation,
+    // Condition, MedicationRequest and ServiceRequest data already loaded above.
+    // Show recorded values and gaps without assigning a clinical status or score.
+    function renderHealthSummary(results) {
+      var section = document.getElementById("health-summary-section");
+      var target = document.getElementById("health-summary-content");
+      section.hidden = false;
+      var observations = results[0];
+      var conditions = results[1];
+      var medications = results[2];
+      var referrals = results[4];
+
+      function addSummaryLine(label, value) {
+        appendRecord(target, label, value, "");
+      }
+      function latestValue(code) {
+        if (observations.error) return "Could not load";
+        var item = latestObservation(observations.resources, code);
+        return item ? formatQuantity(item.valueQuantity) + " · " + formatObservationDate(item) : "No record found";
+      }
+
+      addSummaryLine("Blood sugar (HbA1c)", latestValue("4548-4"));
+      addSummaryLine("Blood pressure", (function () {
+        if (observations.error) return "Could not load";
+        var panel = latestObservation(observations.resources, "85354-9");
+        var systolic = latestObservation(observations.resources, "8480-6");
+        var diastolic = latestObservation(observations.resources, "8462-4");
+        if (!panel && !systolic && !diastolic) return "No record found";
+        var top = panel ? componentQuantity(panel, "8480-6") : (systolic ? formatQuantity(systolic.valueQuantity) : "Not recorded");
+        var bottom = panel ? componentQuantity(panel, "8462-4") : (diastolic ? formatQuantity(diastolic.valueQuantity) : "Not recorded");
+        return top + " / " + bottom;
+      })());
+      addSummaryLine("Kidney health tests", "eGFR: " + latestValue("33914-3") +
+        " · Creatinine: " + latestValue("2160-0") +
+        " · Urine albumin/creatinine: " + latestValue("9318-7"));
+      addSummaryLine("Cholesterol", "HDL: " + latestValue("2085-9") + " · LDL: " + latestValue("13457-7"));
+      addSummaryLine("Other information on record",
+        (conditions.error ? "Conditions: could not load" : "Clinical conditions: " + conditions.resources.length) +
+        " · " + (medications.error ? "Medications: could not load" : "Active prescriptions: " + medications.resources.length) +
+        " · " + (referrals.error ? "Referrals: could not load" : "Referrals: " + referrals.resources.length));
     }
 
     // Pick the later of separate systolic and diastolic Observation resources
