@@ -539,7 +539,7 @@
       metadata.textContent = date;
       item.appendChild(heading);
       item.appendChild(description);
-      item.appendChild(metadata);
+      if (date) item.appendChild(metadata);
       target.appendChild(item);
     }
 
