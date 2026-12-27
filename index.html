@@ -212,7 +212,7 @@
         document.getElementById("sharing-section").hidden = false;
         document.getElementById("actions").hidden = false;
         return Promise.all([
-          safeSearch(client, "Observation", patientId, "Observation"),
+          safeSearch(client, "Observation", patientId, "Observation?code=" + encodeURIComponent(["4548-4", "9318-7", "2160-0", "33914-3", "8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"].map(function (code) { return "http://loinc.org|" + code; }).join(","))),
           safeSearch(client, "Condition", patientId, "Condition"),
           safeSearch(client, "MedicationRequest", patientId, "MedicationRequest?status=active"),
           safeSearch(client, "AllergyIntolerance", patientId, "AllergyIntolerance"),
@@ -318,9 +318,7 @@
       if (result.error) { showSectionMessage(target, result.error); document.getElementById("lab-count").textContent = "—"; return; }
       var tests = [
         ["HbA1c", "4548-4"], ["Urine albumin/creatinine ratio", "9318-7"],
-        ["Creatinine", "2160-0"], ["eGFR", "33914-3"],
-        ["Height", "8302-2"], ["Blood pressure", "85354-9"],
-        ["Systolic blood pressure", "8480-6"], ["Diastolic blood pressure", "8462-4"],
+        ["Creatinine", "2160-0"], ["eGFR", "33914-3"], ["Height", "8302-2"],
         ["HDL", "2085-9"], ["LDL", "13457-7"]
       ];
       var found = 0;
@@ -328,21 +326,30 @@
         var item = latestObservation(result.resources, test[1]);
         if (!item) return;
         found++;
-        var value = "Not recorded";
-        if (test[1] === "85354-9") {
-          var systolic = componentQuantity(item, "8480-6");
-          var diastolic = componentQuantity(item, "8462-4");
-          value = systolic + " / " + diastolic;
-        } else if (test[1] === "8480-6" || test[1] === "8462-4") {
-          value = formatQuantity(item.valueQuantity);
-        } else {
-          value = formatQuantity(item.valueQuantity);
-        }
-        appendRecord(target, test[0], value, formatObservationDate(item));
+        appendRecord(target, test[0], formatQuantity(item.valueQuantity), formatObservationDate(item));
       });
+      var panel = latestObservation(result.resources, "85354-9");
+      var systolicObservation = latestObservation(result.resources, "8480-6");
+      var diastolicObservation = latestObservation(result.resources, "8462-4");
+      if (panel || systolicObservation || diastolicObservation) {
+        found++;
+        var systolicValue = panel ? componentQuantity(panel, "8480-6") : "Not recorded";
+        var diastolicValue = panel ? componentQuantity(panel, "8462-4") : "Not recorded";
+        if (systolicValue === "Not recorded" && systolicObservation) systolicValue = formatQuantity(systolicObservation.valueQuantity);
+        if (diastolicValue === "Not recorded" && diastolicObservation) diastolicValue = formatQuantity(diastolicObservation.valueQuantity);
+        var bpDateSource = panel || newestObservation(systolicObservation, diastolicObservation);
+        appendRecord(target, "Blood pressure", systolicValue + " / " + diastolicValue, formatObservationDate(bpDateSource));
+      }
       document.getElementById("lab-count").textContent = String(found);
-      if (!result.resources.length) showSectionMessage(target, "No record found for the requested lab tests.");
-      else if (!found) showSectionMessage(target, "No record found for the requested lab tests.");
+      if (!found) showSectionMessage(target, "No record found for the requested lab tests.");
+    }
+
+    // Pick the later of separate systolic and diastolic Observation resources
+    // when no blood-pressure panel was returned.
+    function newestObservation(first, second) {
+      if (!first) return second || null;
+      if (!second) return first;
+      return observationTimestamp(first) >= observationTimestamp(second) ? first : second;
     }
 
     // Read one blood pressure component's valueQuantity by its LOINC component code.
