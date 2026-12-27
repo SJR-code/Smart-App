@@ -247,10 +247,8 @@
       var sysValue = quantityText(sysQuantity);
       var diaValue = quantityText(diaQuantity);
 
-      if (!panel) {
-        sysValue = quantityText(systolicObservation && systolicObservation.valueQuantity);
-        diaValue = quantityText(diastolicObservation && diastolicObservation.valueQuantity);
-      }
+      if (!sysValue) sysValue = quantityText(systolicObservation && systolicObservation.valueQuantity);
+      if (!diaValue) diaValue = quantityText(diastolicObservation && diastolicObservation.valueQuantity);
 
       document.getElementById("bp-value").textContent = sysValue && diaValue
         ? sysValue + " / " + diaValue
