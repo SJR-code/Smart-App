@@ -380,10 +380,17 @@
       var target = document.getElementById("conditions-list");
       if (result.error) return showSectionMessage(target, result.error);
       if (!result.resources.length) return showSectionMessage(target, "No record found.");
+      // Exclude social and professional context from the patient-facing
+      // condition list, including employment and social-contact entries.
+      var clinicalConditions = result.resources.filter(function (item) {
+        var label = conceptDisplay(item.code, "");
+        return !/\\b(employment|employed|unemployed|unemployment|social contact)\\b/i.test(label);
+      });
+      if (!clinicalConditions.length) return showSectionMessage(target, "No clinical conditions found.");
       // Show each distinct condition once, even if the FHIR server returns
       // duplicate Condition resources for the same coded diagnosis.
       var seenConditions = {};
-      result.resources.forEach(function (item) {
+      clinicalConditions.forEach(function (item) {
         var key = conceptKey(item.code, "condition");
         if (seenConditions[key]) return;
         seenConditions[key] = true;
